@@ -86,11 +86,11 @@ class Counters {
 	 */
 	private static function get_stats_by_feed(): array {
 		$sth = Db::pdo()->prepare("SELECT feed_id,
-				COUNT(*) FILTER (WHERE unread) AS unread,
-				COUNT(*) FILTER (WHERE marked) AS marked,
-				COUNT(*) FILTER (WHERE marked AND unread) AS marked_unread,
-				COUNT(*) FILTER (WHERE published) AS published,
-				COUNT(*) FILTER (WHERE published AND unread) AS published_unread,
+				COUNT(CASE WHEN unread THEN 1 END) AS unread,
+				COUNT(CASE WHEN marked THEN 1 END) AS marked,
+				COUNT(CASE WHEN marked AND unread THEN 1 END) AS marked_unread,
+				COUNT(CASE WHEN published THEN 1 END) AS published,
+				COUNT(CASE WHEN published AND unread THEN 1 END) AS published_unread,
 				COUNT(*) AS total
 			FROM ttrss_user_entries
 			WHERE owner_uid = ?

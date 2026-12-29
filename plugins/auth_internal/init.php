@@ -38,11 +38,12 @@ class Auth_Internal extends Auth_Base implements IAuthModule2 {
 
 					if (Config::get_schema_version() >= 145) {
 						// Reserve the interval atomically to prevent concurrent OTP attempts.
+						$now = Db::NOW();
 						$sth = ORM::get_db()->prepare('UPDATE ttrss_users SET last_auth_attempt = ?
-							WHERE id = ? AND (last_auth_attempt IS NULL OR last_auth_attempt <= ?)
-							RETURNING last_auth_attempt');
-						$sth->execute([Db::NOW(), $user_id, Db::NOW(-Config::get(Config::AUTH_MIN_INTERVAL))]);
-						$attempt = $sth->fetchColumn();
+							WHERE id = ? AND (last_auth_attempt IS NULL OR last_auth_attempt <= ?)');
+						$sth->execute([$now, $user_id, Db::NOW(-Config::get(Config::AUTH_MIN_INTERVAL))]);
+						// not using RETURNING because MySQL doesn't support it for UPDATE
+						$attempt = $sth->rowCount() > 0 ? $now : false;
 
 						if ($attempt === false) {
 							$this->report_throttled($login);
