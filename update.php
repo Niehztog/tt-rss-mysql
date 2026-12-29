@@ -40,7 +40,7 @@
 				->join('ttrss_user_entries', ['ue.int_id', '=', 't.post_int_id'], 'ue')
 				->join('ttrss_entries', ['e.id', '=', 'ue.ref_id'], 'e')
 				->where_not_equal('ue.tag_cache', '')
-				->where_raw("e.date_updated < NOW() - INTERVAL '$days day'")
+				->where_raw(Db::past_comparison_qpart('e.date_updated', '<', $days, 'day'))
 				->limit($limit_part)
 				->find_many();
 
@@ -281,7 +281,9 @@
 		}
 	}
 
-	if (isset($options["gen-search-idx"])) {
+	if (isset($options["gen-search-idx"]) && Config::get(Config::DB_TYPE) == 'mysql') {
+		echo "Nothing to do, MySQL updates its fulltext index automatically.\n";
+	} else if (isset($options["gen-search-idx"])) {
 		echo "Generating search index (stemming set to English)...\n";
 
 		$count = ORM::for_table('ttrss_entries')

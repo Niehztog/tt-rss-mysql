@@ -110,7 +110,7 @@ class Digest
 				link,
 				score,
 				content,
-				SUBSTRING_FOR_DATE(last_updated,1,19) AS last_updated
+				" . SUBSTRING_FOR_DATE . "(last_updated,1,19) AS last_updated
 			FROM
 				ttrss_user_entries,ttrss_entries,ttrss_feeds
 			LEFT JOIN
@@ -118,7 +118,7 @@ class Digest
 			WHERE
 				ref_id = ttrss_entries.id AND feed_id = ttrss_feeds.id
 				AND include_in_digest = true
-				AND ttrss_entries.date_updated > NOW() - INTERVAL '$days day'
+				AND " . Db::past_comparison_qpart('ttrss_entries.date_updated', '>', $days, 'day') . "
 				AND ttrss_user_entries.owner_uid = :user_id
 				AND unread = true
 				AND score >= :min_score

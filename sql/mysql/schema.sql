@@ -38,12 +38,7 @@ DROP TABLE IF EXISTS ttrss_users;
 DROP TABLE IF EXISTS ttrss_themes;
 DROP TABLE IF EXISTS ttrss_sessions;
 
-DROP FUNCTION IF EXISTS SUBSTRING_FOR_DATE;
-
 SET foreign_key_checks = 1;
-
-CREATE FUNCTION SUBSTRING_FOR_DATE(ts DATETIME, pos INT, len INT)
-	RETURNS TEXT DETERMINISTIC RETURN SUBSTRING(CAST(ts AS CHAR), pos, len);
 
 CREATE TABLE ttrss_users (id INT AUTO_INCREMENT NOT NULL PRIMARY KEY,
 	login varchar(120) NOT NULL UNIQUE,
@@ -94,15 +89,15 @@ CREATE TABLE ttrss_feeds (id INT AUTO_INCREMENT NOT NULL PRIMARY KEY,
 	purge_interval integer NOT NULL DEFAULT 0,
 	last_updated datetime DEFAULT NULL,
 	last_unconditional datetime DEFAULT NULL,
-	last_error longtext NOT NULL DEFAULT '',
-	last_modified longtext NOT NULL DEFAULT '',
+	last_error longtext NOT NULL DEFAULT (''),
+	last_modified longtext NOT NULL DEFAULT (''),
 	favicon_avg_color varchar(11) DEFAULT NULL,
 	favicon_is_custom TINYINT(1) DEFAULT NULL,
 	site_url varchar(250) NOT NULL DEFAULT '',
 	auth_login varchar(250) NOT NULL DEFAULT '',
 	parent_feed integer DEFAULT NULL,
 	private TINYINT(1) NOT NULL DEFAULT 0,
-	auth_pass text NOT NULL DEFAULT '',
+	auth_pass text NOT NULL DEFAULT (''),
 	hidden TINYINT(1) NOT NULL DEFAULT 0,
 	include_in_digest TINYINT(1) NOT NULL DEFAULT 1,
 	rtl_content TINYINT(1) NOT NULL DEFAULT 0,

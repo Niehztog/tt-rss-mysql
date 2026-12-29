@@ -398,7 +398,7 @@ class Feeds extends Handler_Protected {
 						. ($query_error_override ? ('<strong>'.$message.'</strong>') : $message)
 						. '<p><span class="text-muted">';
 
-					$sth = $this->pdo->prepare("SELECT SUBSTRING_FOR_DATE(MAX(last_updated), 1, 19) AS last_updated
+					$sth = $this->pdo->prepare("SELECT " . SUBSTRING_FOR_DATE . "(MAX(last_updated), 1, 19) AS last_updated
 						FROM ttrss_feeds WHERE owner_uid = ?");
 					$sth->execute([$_SESSION['uid']]);
 					$row = $sth->fetch();
@@ -2359,7 +2359,16 @@ class Feeds extends Handler_Protected {
 					continue;
 				}
 				$k_sql = $k;
-				if (preg_match('/\s+/', $k)) {
+				if (Config::get(Config::DB_TYPE) == 'mysql') {
+					/**
+					 * MySQL needs quotes around _"foo bar baz"_, and also around words such as
+					 * _foo-bar_ because '-' is an operator. Keywords which still contain quotes
+					 * are parts of something like _+"foo bar"_, so leave them alone.
+					 */
+					if (!str_contains($k, '"')) {
+						$k_sql = preg_match('/\s/', $k) ? "\"$k\"" : preg_replace('/\w+(-\w+)+/u', '"$0"', $k);
+					}
+				} else if (preg_match('/\s+/', $k)) {
 					/**
 						* This is a list of consecutive words. Convert _"foo bar baz"_
 						* to _(foo <-> bar <-> baz)_ where "<->" means immediately
@@ -2368,7 +2377,12 @@ class Feeds extends Handler_Protected {
 					$k_sql = '(' . preg_replace('/\s+/', ' <-> ', $k) . ')';
 				}
 
-				$search_query_leftover[] = $not ? '!'.$k_sql : $k_sql;
+				if ($not && Config::get(Config::DB_TYPE) == 'mysql') {
+					// This has to be a separate condition, MySQL finds nothing if all words are negated.
+					$query_keywords[] = '(NOT MATCH (ttrss_entries.title, ttrss_entries.content) AGAINST (' . $pdo->quote($k_sql) . ' IN BOOLEAN MODE))';
+				} else {
+					$search_query_leftover[] = $not ? '!'.$k_sql : $k_sql;
+				}
 
 				if (!$not) {
 					// Add the word (or the words with spaces) to highlight.

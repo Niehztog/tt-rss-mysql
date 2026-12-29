@@ -25,8 +25,12 @@
 
 	require_once "autoload.php";
 
-	/** @deprecated use the 'SUBSTRING_FOR_DATE' string directly */
-	const SUBSTRING_FOR_DATE = 'SUBSTRING_FOR_DATE';
+	/**
+	 * SQL function which returns a part of a date, e.g. SUBSTRING_FOR_DATE . '(updated,1,16)'.
+	 *
+	 * The PostgreSQL schema defines a function with this name, on MySQL the normal SUBSTRING() works.
+	 */
+	define('SUBSTRING_FOR_DATE', Config::get(Config::DB_TYPE) == 'mysql' ? 'SUBSTRING' : 'SUBSTRING_FOR_DATE');
 
 	/**
 	 * @deprecated by Prefs::get()

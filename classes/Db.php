@@ -11,7 +11,10 @@ class Db {
 		ORM::configure('return_result_sets', true);
 
 		if (Config::get(Config::DB_TYPE) == "mysql") {
-			ORM::configure('driver_options', [PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES " . Config::get(Config::MYSQL_CHARSET)]);
+			// the PDO constant is deprecated since PHP 8.5, its replacement needs PHP 8.4
+			$init_command = class_exists(\Pdo\Mysql::class) ? \Pdo\Mysql::ATTR_INIT_COMMAND : PDO::MYSQL_ATTR_INIT_COMMAND;
+
+			ORM::configure('driver_options', [$init_command => "SET NAMES " . Config::get(Config::MYSQL_CHARSET)]);
 		}
 	}
 
