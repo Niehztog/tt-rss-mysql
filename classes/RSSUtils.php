@@ -15,15 +15,27 @@ class RSSUtils {
 	];
 
 	/**
-	 * @param array<string, mixed> $article
+	 * Replace characters that MySQL's older 'utf8' charset can't store (i.e. emoji). Trying to
+	 * save them is an error which stops the feed update.
 	 */
 	static function strip_utf8mb4(string $s): string {
-		if (Config::get(Config::DB_TYPE) == 'mysql' && Config::get(Config::MYSQL_CHARSET) != 'utf8mb4') {
+		if (Config::get(Config::DB_TYPE) == 'mysql' && strtolower(Config::get(Config::MYSQL_CHARSET)) != 'utf8mb4') {
 			return preg_replace('/[\x{10000}-\x{10FFFF}]/u', "\xEF\xBF\xBD", $s);
 		}
 		return $s;
 	}
 
+	/**
+	 * MySQL databases created by older versions can only store 250 characters in 'last_error'. Trying
+	 * to save more is an error as well, so the feed would be retried all the time.
+	 */
+	private static function shorten_last_error(string $error, int $length = 245): string {
+		return Config::get(Config::DB_TYPE) == 'mysql' ? mb_substr(self::strip_utf8mb4($error), 0, $length) : $error;
+	}
+
+	/**
+	 * @param array<string, mixed> $article
+	 */
 	static function calculate_article_hash(array $article, PluginHost $pluginhost): string {
 		$ignored_fields = [
 			// Details about the parent feed aren't relevant.
@@ -366,11 +378,11 @@ class RSSUtils {
 
 			if ($basic_info && is_array($basic_info)) {
 				if (!empty($basic_info['title']) && (!$feed->title || $feed->title == '[Unknown]')) {
-					$feed->title = $basic_info['title'];
+					$feed->title = self::strip_utf8mb4($basic_info['title']);
 				}
 
 				if (!empty($basic_info['site_url']) && $feed->site_url != $basic_info['site_url']) {
-					$feed->site_url = $basic_info['site_url'];
+					$feed->site_url = self::strip_utf8mb4($basic_info['site_url']);
 				}
 
 				$feed->save();
@@ -578,7 +590,7 @@ class RSSUtils {
 					Debug::LOG_VERBOSE);
 
 				$feed_obj->set([
-					'last_error' => $error_message . " (updates throttled for $http_429_throttle_interval seconds.)",
+					'last_error' => self::shorten_last_error($error_message, 200) . " (updates throttled for $http_429_throttle_interval seconds.)",
 					'last_successful_update' => Db::NOW($http_429_throttle_interval),
 					'last_updated' => Db::NOW($http_429_throttle_interval),
 				]);
@@ -588,7 +600,7 @@ class RSSUtils {
 				$error_message = UrlHelper::$fetch_last_error;
 
 				$feed_obj->set([
-					'last_error' => $error_message,
+					'last_error' => self::shorten_last_error($error_message),
 					'last_updated' => Db::NOW(),
 				]);
 
@@ -656,7 +668,7 @@ class RSSUtils {
 			// this is a fallback, in case RSSUtils::update_basic_info() fails.
 			// TODO: is this necessary? remove unless it is.
 			if (empty($feed_obj->site_url)) {
-				$feed_obj->site_url = mb_substr(UrlHelper::rewrite_relative($feed_obj->feed_url, clean($rss->get_link())), 0, 245);
+				$feed_obj->site_url = self::strip_utf8mb4(mb_substr(UrlHelper::rewrite_relative($feed_obj->feed_url, clean($rss->get_link())), 0, 245));
 				$feed_obj->save();
 			}
 
@@ -793,16 +805,16 @@ class RSSUtils {
 					print "\n";
 				}
 
-				$entry_comments = mb_substr(strip_tags($item->get_comments_url()), 0, 245);
+				$entry_comments = self::strip_utf8mb4(mb_substr(strip_tags($item->get_comments_url()), 0, 245));
 				$num_comments = $item->get_comments_count();
 
 				$entry_author = strip_tags($item->get_author());
-				$entry_guid = mb_substr($entry_guid, 0, 245);
+				$entry_guid = self::strip_utf8mb4(mb_substr($entry_guid, 0, 245));
 
 				Debug::log("author $entry_author", Debug::LOG_VERBOSE);
 				Debug::log("looking for tags...", Debug::LOG_VERBOSE);
 
-				$entry_tags = $item->get_categories();
+				$entry_tags = array_map(self::strip_utf8mb4(...), $item->get_categories());
 				Debug::log("tags found: " . join(", ", $entry_tags), Debug::LOG_VERBOSE);
 
 				Debug::log("done collecting data.", Debug::LOG_VERBOSE);
@@ -846,6 +858,9 @@ class RSSUtils {
 						Debug::log('Skipping enclosure whose link failed validation.', Debug::LOG_VERBOSE);
 						continue;
 					}
+
+					$e->link = self::strip_utf8mb4($e->link);
+					$e->title = self::strip_utf8mb4($e->title);
 
 					$enclosures[] = $e;
 				}
@@ -993,8 +1008,8 @@ class RSSUtils {
 
 				$entry_tags = $article["tags"];
 				$entry_title = self::strip_utf8mb4(strip_tags($article["title"]));
-				$entry_author = mb_substr(strip_tags($article["author"]), 0, 245);
-				$entry_link = strip_tags($article["link"]);
+				$entry_author = self::strip_utf8mb4(mb_substr(strip_tags($article["author"]), 0, 245));
+				$entry_link = self::strip_utf8mb4(strip_tags($article["link"]));
 				$entry_content = self::strip_utf8mb4($article["content"]); // escaped below
 				$entry_force_catchup = $article["force_catchup"];
 				$article_labels = $article["labels"];
